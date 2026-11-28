@@ -18,6 +18,8 @@ Create a Vercel project from this repository and set **Root Directory** to `fron
 
 Set `REACT_APP_API_BASE_URL` in Vercel to the Railway API URL ending in `/api`, for example `https://YOUR-RAILWAY-SERVICE.up.railway.app/api`. CRA embeds this value during the build, so redeploy after changing it.
 
+For Google sign-in, also set `REACT_APP_OAUTH_BASE_URL` to that same Railway API base. Configure the backend with `SPRING_PROFILES_ACTIVE=google-oauth`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the exact `GOOGLE_REDIRECT_URI` registered in Google Cloud Console. See `backend/AUTH_SETUP.md` for the local callback and console checklist. Never add the Google client secret to Vercel or any `REACT_APP_*` variable.
+
 ## Railway backend
 
 Create a Railway service from this repository and set **Root Directory** to `backend`. Set its config-as-code file to `/backend/railway.toml`; Railway keeps that path relative to the repository even when a service root directory is set. The config selects the Dockerfile build and the `/api/products` health check. The Dockerfile builds with Java 21.

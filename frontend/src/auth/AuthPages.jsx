@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { API_BASE_URL, authRequest, getGoogleSignInUrl } from './authApi';
+import { API_BASE_URL, authRequest, getAuthProviders, getGoogleSignInUrl } from './authApi';
 
 function AuthShell({ eyebrow, title, description, children, footer }) {
   return (
@@ -23,6 +23,17 @@ function FormError({ children }) {
 }
 
 function GoogleButton() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getAuthProviders()
+      .then((providers) => { if (active) setEnabled(providers.google === true); })
+      .catch(() => { if (active) setEnabled(false); });
+    return () => { active = false; };
+  }, []);
+
+  if (!enabled) return null;
   return (
     <a className="auth-google-button" href={getGoogleSignInUrl()}>
       <span className="auth-google-mark" aria-hidden="true">G</span>
@@ -40,6 +51,12 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const oauthError = new URLSearchParams(location.search).get('oauthError');
+    if (oauthError === 'unverified_email') setError('Google did not confirm this email address. Try another account or use email sign-in.');
+    else if (oauthError === 'missing_email') setError('Google did not provide an email address. Try another account or use email sign-in.');
+    else if (oauthError === 'google_failed') setError('Google sign-in could not be completed. Please try again.');
+  }, [location.search]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -133,6 +150,7 @@ export function VerifyEmailPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [resendWait, setResendWait] = useState(0);
 
   useEffect(() => {
@@ -147,7 +165,8 @@ export function VerifyEmailPage() {
     setBusy(true);
     try {
       saveSession(await authRequest('/auth/verify-email', { email, code }));
-      navigate(location.state?.from || '/', { replace: true });
+      setVerified(true);
+      setNotice('Your email is verified and you are signed in.');
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -170,7 +189,12 @@ export function VerifyEmailPage() {
 
   return (
     <AuthShell eyebrow="ONE LAST STEP" title="Check your email" description={email ? `Enter the six-digit code we sent to ${email}.` : 'Enter the email address you registered with and the six-digit code we sent.'} footer={<>Need to use another email? <Link to="/register">Go back to registration</Link></>}>
-      <form className="auth-form" onSubmit={handleSubmit}>
+      {verified ? (
+        <div>
+          <p className="auth-success" role="status">{notice}</p>
+          <button className="auth-submit" type="button" onClick={() => navigate(location.state?.from || '/', { replace: true })}>Continue</button>
+        </div>
+      ) : <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="verify-email">Email address</label>
         <input id="verify-email" type="email" autoComplete="email" required value={email} readOnly />
         <label htmlFor="verification-code">Verification code</label>
@@ -178,8 +202,8 @@ export function VerifyEmailPage() {
         <FormError>{error}</FormError>
         {notice && <p className="auth-success" role="status">{notice}</p>}
         <button className="auth-submit" type="submit" disabled={busy || !email}>{busy ? 'Verifying…' : 'Verify email'}</button>
-      </form>
-      <p className="auth-resend">Didn’t get a code? <button className="auth-text-button" type="button" onClick={resendCode} disabled={!email || resendWait > 0}>{resendWait > 0 ? `Resend in ${resendWait}s` : 'Resend code'}</button></p>
+      </form>}
+      {!verified && <p className="auth-resend">Didn’t get a code? <button className="auth-text-button" type="button" onClick={resendCode} disabled={!email || resendWait > 0}>{resendWait > 0 ? `Resend in ${resendWait}s` : 'Resend code'}</button></p>}
     </AuthShell>
   );
 }

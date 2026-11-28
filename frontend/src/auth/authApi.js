@@ -18,5 +18,17 @@ export async function authRequest(path, body) {
 }
 
 export function getGoogleSignInUrl() {
-  return `${API_BASE_URL}/oauth2/authorization/google`;
+  const configuredOAuthBase = (process.env.REACT_APP_OAUTH_BASE_URL || '').replace(/\/+$/, '');
+  const oauthBase = configuredOAuthBase || (API_BASE_URL.startsWith('/')
+    ? 'http://localhost:8080/api'
+    : API_BASE_URL);
+  return `${oauthBase}/oauth2/authorization/google`;
+}
+
+export async function getAuthProviders() {
+  const response = await fetch(`${API_BASE_URL}/auth/providers`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error('Could not load sign-in options.');
+  return response.json();
 }

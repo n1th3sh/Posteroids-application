@@ -20,14 +20,17 @@ import java.util.List;
 public class WebSecurityConfig {
     private final JwtAuthenticationFilter jwtFilter;
     private final OAuth2LoginSuccessHandler oauthSuccessHandler;
+    private final OAuth2LoginFailureHandler oauthFailureHandler;
     private final List<String> allowedOrigins;
     private final boolean googleOAuthEnabled;
 
     public WebSecurityConfig(JwtAuthenticationFilter jwtFilter, @Lazy OAuth2LoginSuccessHandler oauthSuccessHandler,
+                             @Lazy OAuth2LoginFailureHandler oauthFailureHandler,
                              @Value("${app.cors.allowed-origins}") String allowedOrigins,
                              @Value("${app.google-oauth.enabled:false}") boolean googleOAuthEnabled) {
         this.jwtFilter = jwtFilter;
         this.oauthSuccessHandler = oauthSuccessHandler;
+        this.oauthFailureHandler = oauthFailureHandler;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(s -> !s.isBlank()).toList();
         this.googleOAuthEnabled = googleOAuthEnabled;
     }
@@ -56,7 +59,11 @@ public class WebSecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated());
         if (googleOAuthEnabled) {
-            http.oauth2Login(oauth -> oauth.successHandler(oauthSuccessHandler));
+            // Keep Spring Security's default session-backed authorization request
+            // repository: it generates and validates OAuth state on the callback.
+            http.oauth2Login(oauth -> oauth
+                    .successHandler(oauthSuccessHandler)
+                    .failureHandler(oauthFailureHandler));
         }
         http.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

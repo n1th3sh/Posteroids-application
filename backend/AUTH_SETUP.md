@@ -13,24 +13,46 @@ All routes are under the `/api` context path:
 | POST | `/api/auth/resend-code` | JSON `{ "email" }`; sends a replacement code |
 | POST | `/api/auth/login` | JSON `{ "email", "password" }`; returns the same token response |
 | GET | `/api/auth/me` | Requires `Authorization: Bearer <token>`; returns the current user and a refreshed JWT |
+| GET | `/api/auth/providers` | Public; reports enabled sign-in providers so the frontend hides unavailable buttons |
 | GET | `/api/oauth2/authorization/google` | Starts Google sign-in |
 
-Catalog GET routes remain public. Other API routes require a valid bearer token. Store the JWT in the frontend's chosen auth state and attach it as `Authorization: Bearer ...`. The Google success handler redirects to `${FRONTEND_URL}/auth/callback#token=...`; the frontend callback should read the fragment and immediately remove it from browser history.
+Catalog GET routes remain public. Other API routes require a valid bearer token. Store the JWT in the frontend's chosen auth state and attach it as `Authorization: Bearer ...`. The Google success handler redirects to `${FRONTEND_URL}/auth/callback#token=...`; the frontend callback reads the fragment, removes it from browser history, and validates it with `/api/auth/me` before saving a session.
+
+Spring Security's OAuth2 login uses its default session-backed authorization request repository to generate and verify OAuth `state`. Keep the backend session cookie available for the top-level redirect back to the API. The success handler accepts only Google identities with `email_verified=true`, provisions or links the local account, and passes the app JWT in the URL fragment. OAuth error redirects use fixed error codes; provider messages are not reflected into the browser.
 
 ## Required environment variables
 
 Copy `.env.example` into your deployment's environment settings and provide real values there. Never commit `.env` files or put client secrets in frontend variables. `JWT_SECRET` must be a unique random value with at least 32 UTF-8 bytes. Use a PostgreSQL JDBC URL in `JDBC_DATABASE_URL`; Neon connection strings should use the `jdbc:postgresql://` scheme and `sslmode=require`. Provide `DB_USER` and `DB_PASSWORD` separately.
 
-Set the same exact backend callback URL in Google Cloud Console and `GOOGLE_REDIRECT_URI`:
+Create an OAuth client with **Application type: Web application**. For each environment, set the same exact backend callback URL in Google Cloud Console's **Authorized redirect URIs** and `GOOGLE_REDIRECT_URI`:
 
 ```text
-https://YOUR_API_HOST/api/login/oauth2/code/google
+https://YOUR_RAILWAY_DOMAIN/api/login/oauth2/code/google
 ```
-Add the frontend domain to the Google OAuth consent screen's authorized domains and set the Google client ID/secret only on the backend. Set `FRONTEND_URL` to the frontend origin and list that origin in `CORS_ALLOWED_ORIGINS`. Configure SMTP (`MAIL_*`) before enabling registration, since the register endpoint must send verification codes.
+For local development use `http://localhost:8080/api/login/oauth2/code/google`. Google requires an exact redirect URI match, including scheme, port, path, and trailing slash. This server-side Spring flow uses the redirect URI; Authorized JavaScript origins are not used by the flow. If you also use Google Identity Services in browser JavaScript, add frontend origins separately, such as `http://localhost:3000` and your HTTPS Vercel origin.
+
+Set `SPRING_PROFILES_ACTIVE=google-oauth` on the backend. For local development with the local email-code profile too, use `SPRING_PROFILES_ACTIVE=local,google-oauth`. Configure the OAuth consent screen app name and support/developer contact email; choose **External** for public customers. While the app is in Testing, add the Google accounts you will test with as test users. This app requests only `openid`, `profile`, and `email`. Store `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` only in backend environment settings. Set `FRONTEND_URL` to the exact frontend origin with no trailing slash and include it in `CORS_ALLOWED_ORIGINS`. Configure SMTP (`MAIL_*`) before enabling email registration.
+
+The React app reads `GET /api/auth/providers` and shows Google sign-in only if the backend profile is enabled. `REACT_APP_OAUTH_BASE_URL` is used for the full-page redirect to the backend OAuth start route; set it to `http://localhost:8080/api` locally and to the Railway API base ending in `/api` in Vercel. `REACT_APP_API_BASE_URL` should point to the same API base in production. Never put the Google client secret in Vercel or any `REACT_APP_*` variable.
+
+For production email verification, configure these backend environment variables with your SMTP provider:
+
+| Variable | Example / purpose |
+| --- | --- |
+| `MAIL_HOST` | SMTP server hostname |
+| `MAIL_PORT` | Usually `587` for STARTTLS |
+| `MAIL_USERNAME` | SMTP account username |
+| `MAIL_PASSWORD` | SMTP account password or app password |
+| `MAIL_SMTP_AUTH` | `true` when the provider requires authentication |
+| `MAIL_SMTP_STARTTLS` | `true` when the provider requires STARTTLS |
+| `MAIL_FROM` | Sender address verified with the provider |
+| `EMAIL_CODE_EXPIRATION_MINUTES` | Optional; defaults to `10` |
+
+The backend stores only a password hash and a hash of the one-time verification code. A successful verification returns a JWT and the frontend signs the user in. If SMTP delivery fails during registration, the API returns `503` and the database transaction rolls back the pending account and code so the user can retry after mail is fixed. Provider details are written to backend logs, not returned to the browser.
 
 ## Local development
 
-In IntelliJ, add `-Dspring.profiles.active=local` to the backend run configuration's VM options. Keep the backend `.env` in the project root; the backend imports it when the working directory is either the project root or its parent folder. With the `local` profile active, email verification codes are printed in the backend logs instead of sent through SMTP. Google sign-in stays disabled unless the `google-oauth` profile is enabled and valid Google client credentials are supplied.
+In IntelliJ, add `-Dspring.profiles.active=local` to the backend run configuration's VM options. To test Google locally, use `-Dspring.profiles.active=local,google-oauth`. Set `GOOGLE_REDIRECT_URI=http://localhost:8080/api/login/oauth2/code/google`, `FRONTEND_URL=http://localhost:3000`, and include `http://localhost:3000` in `CORS_ALLOWED_ORIGINS`. In the frontend's `.env.local`, set `REACT_APP_OAUTH_BASE_URL=http://localhost:8080/api`; leave `REACT_APP_API_BASE_URL` empty to use the CRA API proxy. Keep the backend `.env` in the project root; the backend imports it when the working directory is either the project root or its parent folder. With `local` active, email verification codes are printed in backend logs instead of sent through SMTP; use a local/disposable database and a `JWT_SECRET` of at least 32 bytes. Never enable this profile in production because it logs verification codes. Google sign-in remains disabled unless `google-oauth` and valid backend credentials are supplied.
 
 ## Vercel and Neon
 

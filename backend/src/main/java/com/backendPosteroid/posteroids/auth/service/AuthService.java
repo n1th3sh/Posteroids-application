@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.MailException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -133,7 +134,15 @@ public class AuthService {
         if (emailConsoleMode) {
             log.info("Local email verification code for {}: {}", email, rawCode);
         } else {
-            mailSender.send(message);
+            try {
+                mailSender.send(message);
+            } catch (MailException exception) {
+                // Do not expose provider details or credentials to the caller. The
+                // surrounding transaction rolls back the pending code/account.
+                log.error("Could not deliver an email verification message", exception);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Email delivery is temporarily unavailable. Please try again later.");
+            }
         }
     }
 
