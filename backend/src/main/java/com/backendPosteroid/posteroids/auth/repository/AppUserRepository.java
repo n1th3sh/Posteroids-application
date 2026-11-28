@@ -14,5 +14,4 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from AppUser u where lower(u.email) = lower(:email)")
     Optional<AppUser> findByEmailIgnoreCaseForUpdate(@Param("email") String email);
-    boolean existsByEmailIgnoreCase(String email);
 }

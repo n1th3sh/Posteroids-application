@@ -35,7 +35,12 @@ export function AuthProvider({ children }) {
     })
       .then(async (response) => {
         if (!response.ok) throw new Error('Your session has expired. Please sign in again.');
-        return response.json();
+        if (!(response.headers.get('content-type') || '').toLowerCase().includes('json')) {
+          throw new Error('The API did not return account data.');
+        }
+        const user = await response.json();
+        if (typeof user.email !== 'string' || !user.email) throw new Error('The API did not return a valid account.');
+        return user;
       })
       .then((user) => {
         if (!cancelled) saveSession({ ...user, token: session.token });

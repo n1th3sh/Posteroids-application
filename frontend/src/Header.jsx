@@ -73,14 +73,14 @@ function Header() {
             aria-controls="profile-menu"
             onClick={() => setProfileOpen((open) => !open)}
           >
-            <i className="fa-regular fa-user" aria-hidden="true"></i>
-            <span>Profile</span>
+            {user ? <span className="profile-avatar" aria-hidden="true">{(user.name || user.email || 'U').trim().charAt(0).toUpperCase()}</span> : <i className="fa-regular fa-user" aria-hidden="true"></i>}
+            <span>{user?.name || 'Profile'}</span>
             <i className="fa-solid fa-chevron-down profile-chevron" aria-hidden="true"></i>
           </button>
           {profileOpen && (
             <div className="profile-menu" id="profile-menu">
               <span className="profile-menu-label">YOUR ACCOUNT</span>
-              {user ? <><p>Signed in as {user.email}</p><Link to="/orders" onClick={() => setProfileOpen(false)}>Order history</Link><button className="profile-auth-action" type="button" onClick={() => { signOut(); setProfileOpen(false); }}>Sign out</button></> : <><p>Browsing as a guest</p><Link to="/login" onClick={() => setProfileOpen(false)}>Sign in</Link><Link to="/register" onClick={() => setProfileOpen(false)}>Create account</Link></>}
+              {user ? <><div className="profile-identity"><span className="profile-identity-avatar" aria-hidden="true">{(user.name || user.email || 'U').trim().charAt(0).toUpperCase()}</span><span><strong>{user.name || 'Posteroids customer'}</strong><small>{user.email}</small></span></div><p className="profile-account-status"><i aria-hidden="true"></i> Signed in</p><Link to="/orders" onClick={() => setProfileOpen(false)}>Order history</Link><button className="profile-auth-action" type="button" onClick={() => { signOut(); setProfileOpen(false); }}>Sign out</button></> : <><p>Browsing as a guest</p><Link to="/login" onClick={() => setProfileOpen(false)}>Sign in</Link><Link to="/register" onClick={() => setProfileOpen(false)}>Create account</Link></>}
               <Link to="/AddtoCart" onClick={() => setProfileOpen(false)}>
                 View your cart <i className="fa-solid fa-arrow-right" aria-hidden="true"></i>
               </Link>

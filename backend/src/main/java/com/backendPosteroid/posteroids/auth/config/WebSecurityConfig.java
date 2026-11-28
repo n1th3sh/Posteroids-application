@@ -1,7 +1,6 @@
 package com.backendPosteroid.posteroids.auth.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -19,20 +18,12 @@ import java.util.List;
 @Configuration
 public class WebSecurityConfig {
     private final JwtAuthenticationFilter jwtFilter;
-    private final OAuth2LoginSuccessHandler oauthSuccessHandler;
-    private final OAuth2LoginFailureHandler oauthFailureHandler;
     private final List<String> allowedOrigins;
-    private final boolean googleOAuthEnabled;
 
-    public WebSecurityConfig(JwtAuthenticationFilter jwtFilter, @Lazy OAuth2LoginSuccessHandler oauthSuccessHandler,
-                             @Lazy OAuth2LoginFailureHandler oauthFailureHandler,
-                             @Value("${app.cors.allowed-origins}") String allowedOrigins,
-                             @Value("${app.google-oauth.enabled:false}") boolean googleOAuthEnabled) {
+    public WebSecurityConfig(JwtAuthenticationFilter jwtFilter,
+                             @Value("${app.cors.allowed-origins}") String allowedOrigins) {
         this.jwtFilter = jwtFilter;
-        this.oauthSuccessHandler = oauthSuccessHandler;
-        this.oauthFailureHandler = oauthFailureHandler;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(s -> !s.isBlank()).toList();
-        this.googleOAuthEnabled = googleOAuthEnabled;
     }
 
     @Bean
@@ -51,20 +42,15 @@ public class WebSecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> {})
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/products", "/products/**", "/categories", "/categories/**").permitAll()
-                        .requestMatchers("/auth/**", "/oauth2/**", "/login/oauth2/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
                         .requestMatchers("/cart/**", "/orders/**").authenticated()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated());
-        if (googleOAuthEnabled) {
-            // Keep Spring Security's default session-backed authorization request
-            // repository: it generates and validates OAuth state on the callback.
-            http.oauth2Login(oauth -> oauth
-                    .successHandler(oauthSuccessHandler)
-                    .failureHandler(oauthFailureHandler));
-        }
         http.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

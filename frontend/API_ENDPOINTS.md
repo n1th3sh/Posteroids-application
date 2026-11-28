@@ -35,9 +35,6 @@ The previous JSON Server calls on port `3000` were removed from product lists an
 
 The frontend auth pages use the Spring API at the Render origin configured with `REACT_APP_API_BASE_URL` (for example `https://YOUR-RENDER-SERVICE.onrender.com/api`). Endpoints are:
 
-- `POST /api/auth/register` — create an account and send an email verification code.
-- `POST /api/auth/verify-email` — verify the code and return a JWT session.
-- `POST /api/auth/resend-code` — send another verification code.
+- `POST /api/auth/register` — create an account and return a JWT session immediately.
 - `POST /api/auth/login` — authenticate with email and password.
 - `GET /api/auth/me` — load the current user with `Authorization: Bearer <token>`.
-- `GET /api/oauth2/authorization/google` — start Google OAuth. On success the API redirects to `/auth/callback#token=...` on the frontend.

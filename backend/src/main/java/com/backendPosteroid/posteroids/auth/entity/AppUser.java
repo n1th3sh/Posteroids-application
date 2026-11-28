@@ -20,9 +20,6 @@ public class AppUser {
     @Column(length = 100)
     private String passwordHash;
 
-    @Column(nullable = false)
-    private boolean emailVerified;
-
     @Column(nullable = false, length = 20)
     private String role = "USER";
 
@@ -31,21 +28,16 @@ public class AppUser {
 
     protected AppUser() {}
 
-    public AppUser(String email, String displayName, String passwordHash, boolean emailVerified) {
+    public AppUser(String email, String displayName, String passwordHash) {
         this.email = email;
         this.displayName = displayName;
         this.passwordHash = passwordHash;
-        this.emailVerified = emailVerified;
     }
 
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getDisplayName() { return displayName; }
     public String getPasswordHash() { return passwordHash; }
-    public boolean isEmailVerified() { return emailVerified; }
     public String getRole() { return role; }
     public Instant getCreatedAt() { return createdAt; }
-    public void setDisplayName(String displayName) { this.displayName = displayName; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
-    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
 }
