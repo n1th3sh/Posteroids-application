@@ -18,7 +18,7 @@ Create a Vercel project from this repository and set **Root Directory** to `fron
 
 Set `REACT_APP_API_BASE_URL` in Vercel to the Railway API URL ending in `/api`, for example `https://YOUR-RAILWAY-SERVICE.up.railway.app/api`. CRA embeds this value during the build, so redeploy after changing it.
 
-For Google sign-in, also set `REACT_APP_OAUTH_BASE_URL` to that same Railway API base. Configure the backend with `SPRING_PROFILES_ACTIVE=google-oauth`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the exact `GOOGLE_REDIRECT_URI` registered in Google Cloud Console. See `backend/AUTH_SETUP.md` for the local callback and console checklist. Never add the Google client secret to Vercel or any `REACT_APP_*` variable.
+For Google sign-in, also set `REACT_APP_OAUTH_BASE_URL` to the Railway API base (preferably your own custom API domain) ending in `/api`. Configure the backend with `SPRING_PROFILES_ACTIVE=google-oauth`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the exact `GOOGLE_REDIRECT_URI` registered in Google Cloud Console. See `backend/AUTH_SETUP.md` for the local callback and console checklist. Never add the Google client secret to Vercel or any `REACT_APP_*` variable.
 
 ## Railway backend
 
