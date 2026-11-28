@@ -2,7 +2,7 @@
 
 ## Backend contract used by the frontend
 
-The React app calls `/api/products` and `/api/products/{id}`. During local development, the CRA proxy in `package.json` forwards these paths to `http://localhost:8080`. For deployment, `REACT_APP_API_BASE_URL` should be the backend origin only, without `/api` (for example, `https://api.example.com`).
+The React app calls `/api/products` and `/api/products/{id}`. During local development, the CRA proxy in `package.json` forwards these paths to `http://localhost:8080`. For deployment, set `REACT_APP_API_BASE_URL` to the Render API origin, preferably ending in `/api` (for example, `https://YOUR-RENDER-SERVICE.onrender.com/api`). The frontend also accepts the origin without `/api` and adds the suffix automatically.
 
 | Method | Endpoint | Use |
 |---|---|---|
@@ -33,7 +33,7 @@ The previous JSON Server calls on port `3000` were removed from product lists an
 - Inspect the browser Network panel for the exact response if the backend wraps the list differently; update `transformResponse` in `src/services/productsApi.js` to match it.
 # Authentication API
 
-The frontend auth pages use the Spring API at the backend origin configured with `REACT_APP_API_BASE_URL` (for example `https://your-api.example.com`, without `/api`). Endpoints are:
+The frontend auth pages use the Spring API at the Render origin configured with `REACT_APP_API_BASE_URL` (for example `https://YOUR-RENDER-SERVICE.onrender.com/api`). Endpoints are:
 
 - `POST /api/auth/register` — create an account and send an email verification code.
 - `POST /api/auth/verify-email` — verify the code and return a JWT session.

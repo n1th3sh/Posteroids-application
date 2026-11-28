@@ -6,9 +6,6 @@ import com.backendPosteroid.posteroids.auth.repository.AppUserRepository;
 import com.backendPosteroid.posteroids.auth.repository.EmailVerificationCodeRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.MailException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,7 +23,7 @@ public class AuthService {
     private final AppUserRepository users;
     private final EmailVerificationCodeRepository codes;
     private final PasswordEncoder passwordEncoder;
-    private final JavaMailSender mailSender;
+    private final VerificationEmailSender emailSender;
     private final JwtService jwtService;
     private final SecureRandom random = new SecureRandom();
     private final int codeExpirationMinutes;
@@ -34,14 +31,14 @@ public class AuthService {
     private final boolean emailConsoleMode;
 
     public AuthService(AppUserRepository users, EmailVerificationCodeRepository codes,
-                       PasswordEncoder passwordEncoder, JavaMailSender mailSender, JwtService jwtService,
+                       PasswordEncoder passwordEncoder, VerificationEmailSender emailSender, JwtService jwtService,
                        @Value("${app.email.verification-expiration-minutes}") int codeExpirationMinutes,
                        @Value("${app.email.from}") String mailFrom,
                        @Value("${app.email.console-mode:false}") boolean emailConsoleMode) {
         this.users = users;
         this.codes = codes;
         this.passwordEncoder = passwordEncoder;
-        this.mailSender = mailSender;
+        this.emailSender = emailSender;
         this.jwtService = jwtService;
         this.codeExpirationMinutes = codeExpirationMinutes;
         this.mailFrom = mailFrom;
@@ -126,17 +123,17 @@ public class AuthService {
         String rawCode = String.format("%06d", random.nextInt(1_000_000));
         codes.deleteByEmail(email);
         codes.save(new EmailVerificationCode(email, passwordEncoder.encode(rawCode), Instant.now().plus(codeExpirationMinutes, ChronoUnit.MINUTES)));
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailFrom);
-        message.setTo(email);
-        message.setSubject("Your Posteroids verification code");
-        message.setText("Your verification code is " + rawCode + ". It expires in " + codeExpirationMinutes + " minutes.");
+        VerificationEmailSender.Message message = new VerificationEmailSender.Message(
+                mailFrom,
+                email,
+                "Your Posteroids verification code",
+                "Your verification code is " + rawCode + ". It expires in " + codeExpirationMinutes + " minutes.");
         if (emailConsoleMode) {
             log.info("Local email verification code for {}: {}", email, rawCode);
         } else {
             try {
-                mailSender.send(message);
-            } catch (MailException exception) {
+                emailSender.send(message);
+            } catch (RuntimeException exception) {
                 // Do not expose provider details or credentials to the caller. The
                 // surrounding transaction rolls back the pending code/account.
                 log.error("Could not deliver an email verification message", exception);

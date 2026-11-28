@@ -11,9 +11,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.MailSendException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,7 +28,7 @@ import static org.mockito.Mockito.*;
 class AuthServiceTest {
     @Mock AppUserRepository users;
     @Mock EmailVerificationCodeRepository codes;
-    @Mock JavaMailSender mailSender;
+    @Mock VerificationEmailSender emailSender;
     @Mock JwtService jwtService;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -39,7 +36,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(users, codes, passwordEncoder, mailSender, jwtService,
+        service = new AuthService(users, codes, passwordEncoder, emailSender, jwtService,
                 10, "no-reply@example.test", false);
     }
 
@@ -63,10 +60,10 @@ class AuthServiceTest {
         assertFalse(codeCaptor.getValue().getCodeHash().matches("\\d{6}"));
         assertTrue(codeCaptor.getValue().getExpiresAt().isAfter(Instant.now()));
 
-        ArgumentCaptor<SimpleMailMessage> mailCaptor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender).send(mailCaptor.capture());
-        assertArrayEquals(new String[]{"person@example.com"}, mailCaptor.getValue().getTo());
-        Matcher mailedCode = Pattern.compile("is (\\d{6})\\.").matcher(mailCaptor.getValue().getText());
+        ArgumentCaptor<VerificationEmailSender.Message> mailCaptor = ArgumentCaptor.forClass(VerificationEmailSender.Message.class);
+        verify(emailSender).send(mailCaptor.capture());
+        assertEquals("person@example.com", mailCaptor.getValue().to());
+        Matcher mailedCode = Pattern.compile("is (\\d{6})\\.").matcher(mailCaptor.getValue().text());
         assertTrue(mailedCode.find(), "mail should contain a six-digit verification code");
         assertTrue(passwordEncoder.matches(mailedCode.group(1), codeCaptor.getValue().getCodeHash()));
     }
@@ -76,8 +73,8 @@ class AuthServiceTest {
         when(users.existsByEmailIgnoreCase("person@example.com")).thenReturn(false);
         when(users.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(codes.save(any(EmailVerificationCode.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        doThrow(new MailSendException("provider secret detail"))
-                .when(mailSender).send(any(SimpleMailMessage.class));
+        doThrow(new IllegalStateException("provider secret detail"))
+                .when(emailSender).send(any(VerificationEmailSender.Message.class));
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.register("person@example.com", "Person", "secure-pass-123"));
